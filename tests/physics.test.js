@@ -4,6 +4,7 @@ import { dialValueFromX } from "../js/layout.js";
 import {
   PERFECT_BAND,
   GREAT_BAND,
+  OK_BAND,
   arcsFromFlow,
   createCupModel,
   createSim,
@@ -32,20 +33,37 @@ function advance(sim, seconds, dt = 1 / 120) {
 }
 
 describe("scoring", () => {
-  it("bands are ±2% PERFECT and ±5% GREAT", () => {
+  it("gives 3, 2, and 1 star inside 2%, 5%, and 15%", () => {
     assert.equal(PERFECT_BAND, 0.02);
     assert.equal(GREAT_BAND, 0.05);
+    assert.equal(OK_BAND, 0.15);
     const target = 0.7;
-    assert.deepEqual(gradeLevel(target, target).grade, "PERFECT");
+    assert.equal(gradeLevel(target, target).grade, "PERFECT");
     assert.equal(gradeLevel(target + 0.02, target).grade, "PERFECT");
     assert.equal(gradeLevel(target - 0.02, target).grade, "PERFECT");
+    assert.equal(gradeLevel(target, target).stars, 3);
+    assert.equal(gradeLevel(target + 0.02, target).pass, true);
     assert.equal(gradeLevel(target + 0.0201, target).grade, "GREAT");
     assert.equal(gradeLevel(target + 0.05, target).grade, "GREAT");
-    assert.equal(gradeLevel(target + 0.0501, target).grade, "OK");
-    assert.equal(gradeLevel(0.01, target).grade, "OK");
-    assert.equal(gradeLevel(0.01, target).stars, 1);
-    assert.equal(gradeLevel(target, target).stars, 3);
     assert.equal(gradeLevel(target + 0.04, target).stars, 2);
+    assert.equal(gradeLevel(target + 0.0501, target).grade, "OK");
+    assert.equal(gradeLevel(target + 0.15, target).grade, "OK");
+    assert.equal(gradeLevel(target - 0.15, target).grade, "OK");
+    assert.equal(gradeLevel(target + 0.15, target).stars, 1);
+    assert.equal(gradeLevel(target - 0.15, target).pass, true);
+  });
+
+  it("a pour farther than 15% does not clear and is not an overflow", () => {
+    const under = gradeLevel(0.22, 0.58);
+    assert.equal(under.grade, "short");
+    assert.equal(under.stars, 0);
+    assert.equal(under.pass, false);
+    assert.ok(under.error > 0.15);
+    const over = gradeLevel(0.86, 0.7);
+    assert.equal(over.grade, "over");
+    assert.equal(over.stars, 0);
+    assert.equal(over.pass, false);
+    assert.notEqual(over.grade, "overflow");
   });
 
   it("overflow is a miss even if the clamped line sits on the rim", () => {

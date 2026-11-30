@@ -5,7 +5,9 @@
  * The Wi-Fi dial eases toward the finger (`dampFlow`) and sets flow rate.
  * Foam is extra head: it puffs above the liquid, then settles to a smaller head.
  * Score compares the settled waterline (height) with the dashed target.
- *   |error| <= 2% PERFECT, <= 5% GREAT, otherwise OK. Over the rim is overflow.
+ *   |error| <= 2% PERFECT (3★), <= 5% GREAT (2★), <= 15% OK (1★, clears).
+ *   Farther than that does not clear and does not cost a heart.
+ *   Over the rim is overflow.
  */
 
 import { DRAW, clamp } from "./layout.js";
@@ -13,6 +15,7 @@ import { DRAW, clamp } from "./layout.js";
 export const ARC_COUNT = 5;
 export const PERFECT_BAND = 0.02;
 export const GREAT_BAND = 0.05;
+export const OK_BAND = 0.15;
 
 export const FLOW_FOLLOW = { rate: 2.35, maxSpeed: 0.7 };
 
@@ -100,14 +103,17 @@ export function levelToVolume(model, level) {
 }
 
 export function gradeLevel(level, target, overflow = false) {
-  if (overflow || level > 1) {
-    return { grade: "overflow", stars: 0, error: Math.abs(level - target) };
-  }
   const error = Math.abs(level - target);
-  // 1e-6 keeps the exact ±2% / ±5% lines from falling through float rounding.
-  if (error <= PERFECT_BAND + 1e-6) return { grade: "PERFECT", stars: 3, error };
-  if (error <= GREAT_BAND + 1e-6) return { grade: "GREAT", stars: 2, error };
-  return { grade: "OK", stars: 1, error };
+  if (overflow || level > 1) {
+    return { grade: "overflow", stars: 0, error, pass: false };
+  }
+  // 1e-4 keeps the exact band edges from falling through float rounding.
+  const eps = 1e-4;
+  if (error <= PERFECT_BAND + eps) return { grade: "PERFECT", stars: 3, error, pass: true };
+  if (error <= GREAT_BAND + eps) return { grade: "GREAT", stars: 2, error, pass: true };
+  if (error <= OK_BAND + eps) return { grade: "OK", stars: 1, error, pass: true };
+  const grade = level < target ? "short" : "over";
+  return { grade, stars: 0, error, pass: false };
 }
 
 /** 0 lights the first arc, 1 lights all five. Thresholds are even fifths. */
@@ -240,7 +246,7 @@ export function updateCombo(combo, grade) {
 }
 
 export function summarizeCups(results) {
-  const rank = { PERFECT: 3, GREAT: 2, OK: 1, overflow: 0 };
+  const rank = { PERFECT: 3, GREAT: 2, OK: 1, short: 0, over: 0, overflow: 0 };
   let worst = results[0];
   let combo = 0;
   let bestCombo = 0;

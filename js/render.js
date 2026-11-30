@@ -536,8 +536,8 @@ function drawCup(ctx, sim, cx, time, danger) {
     ctx.setLineDash([]);
     ctx.font = `700 12px ${FONT}`;
     ctx.fillStyle = close ? "#b78112" : "#c24b28";
-    ctx.textAlign = "left";
-    ctx.fillText("목표", cx + half + 8, y + 4);
+    ctx.textAlign = "right";
+    ctx.fillText("목표", Math.max(40, cx - half - 8), y + 4);
     ctx.restore();
   }
 }

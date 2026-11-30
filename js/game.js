@@ -34,6 +34,8 @@ const GRADE_KO = {
   PERFECT: "완벽!",
   GREAT: "훌륭해요",
   OK: "괜찮아요",
+  short: "더 부어야 해요",
+  over: "너무 많아요",
   overflow: "넘쳤어요",
 };
 
@@ -41,6 +43,8 @@ const GRADE_COLOR = {
   PERFECT: "#c98410",
   GREAT: "#1d8a62",
   OK: "#2a2118",
+  short: "#c24b28",
+  over: "#c24b28",
   overflow: "#d64545",
 };
 
@@ -547,6 +551,21 @@ export class Game {
 
   scoreCup() {
     const grade = gradeLevel(this.sim.level, this.sim.def.target, false);
+    if (!grade.pass) {
+      this.combo = 0;
+      this.popup(GRADE_KO[grade.grade], GRADE_COLOR[grade.grade], 30);
+      this.audio.ok();
+      if (this.mode === "stage") {
+        this.results.push(grade);
+        this.finishRun("short");
+        return;
+      }
+      const again = this.mode === "endless" ? endlessDef(this.cleared) : this.cups[this.cupIndex];
+      this.phase = "between";
+      this.betweenT = 0;
+      this.pending = () => this.beginCup(again);
+      return;
+    }
     this.results.push(grade);
     this.combo = updateCombo(this.combo, grade.grade);
     if (this.combo > this.bestCombo) this.bestCombo = this.combo;
@@ -582,22 +601,27 @@ export class Game {
     this.finishRun(false);
   }
 
-  finishRun(failed) {
+  finishRun(reason) {
+    const overflow = reason === true || reason === "overflow";
+    const short = reason === "short";
+    const passed = !overflow && !short;
     this.phase = "result";
     this.pending = null;
     this.audio.setPour(false, 0);
     this.newRecord = false;
-    if (!failed && this.mode === "stage") {
+    if (passed && this.mode === "stage") {
       const sum = summarizeCups(this.results);
-      recordStars(this.save, this.stage.id, sum.stars);
-      writeSave(this.save);
+      if (sum.stars > 0) {
+        recordStars(this.save, this.stage.id, sum.stars);
+        writeSave(this.save);
+      }
     }
-    if (failed && this.mode === "endless" && this.cleared > this.save.endlessBest) {
+    if (overflow && this.mode === "endless" && this.cleared > this.save.endlessBest) {
       this.save.endlessBest = this.cleared;
       this.newRecord = true;
       writeSave(this.save);
     }
-    if (this.mode === "daily") {
+    if ((passed || overflow) && this.mode === "daily") {
       const stars = this.results.reduce((s, r) => s + r.stars, 0);
       const prev = this.save.daily?.[this.dailyKey];
       const better =
@@ -609,14 +633,16 @@ export class Game {
         writeSave(this.save);
       }
     }
-    if (failed && (this.mode === "endless" || this.mode === "daily")) {
+    if (overflow && (this.mode === "endless" || this.mode === "daily")) {
       requestInterstitial(this.mode === "daily" ? "daily_end" : "endless_end");
     }
-    this.renderResult(failed);
+    this.renderResult(overflow ? "overflow" : short ? "short" : "pass");
     this.paintChrome();
   }
 
-  renderResult(failed) {
+  renderResult(reason) {
+    const overflow = reason === "overflow";
+    const short = reason === "short";
     const card = this.$("#result");
     card.hidden = false;
     const gradeEl = this.$("#result-grade");
@@ -624,7 +650,7 @@ export class Game {
     const detail = this.$("#result-detail");
     let gradeKey = "overflow";
     let lines = [];
-    if (!failed && this.results.length) {
+    if (!overflow && !short && this.results.length) {
       const sum = summarizeCups(this.results);
       gradeKey = sum.grade;
       const errs = this.results.map((r) => `오차 ${(r.error * 100).toFixed(1)}%`).join(" · ");
@@ -638,12 +664,18 @@ export class Game {
       }
     }
     if (this.mode === "stage") {
-      kicker.textContent = failed ? `스테이지 ${this.stage.id}` : `스테이지 ${this.stage.id} 클리어`;
-      if (failed) {
+      kicker.textContent = !overflow && !short ? `스테이지 ${this.stage.id} 클리어` : `스테이지 ${this.stage.id}`;
+      if (overflow) {
         gradeKey = "overflow";
         lines = [`하트 ${this.save.hearts}개 남음`];
-        if (this.results.length) lines.push(`${this.results.length}잔까지 성공`);
+        const cleared = this.results.filter((r) => r.pass).length;
+        if (cleared) lines.push(`${cleared}잔까지 성공`);
         if (this.save.hearts <= 0) lines.push(`충전까지 ${clock(msUntilHeart(this.save))}`);
+      } else if (short) {
+        const last = this.results.at(-1);
+        gradeKey = last?.grade === "over" ? "over" : "short";
+        const pct = last ? (last.error * 100).toFixed(1) : "";
+        lines = [`오차 ${pct}%`, "15% 안에 들어야 클리어입니다. 하트는 그대로예요."];
       }
     } else if (this.mode === "endless") {
       kicker.textContent = this.newRecord ? "신기록!" : "무한 모드";
@@ -652,30 +684,32 @@ export class Game {
       lines = [`${this.cleared}잔을 채웠어요`, `최고 기록 ${this.save.endlessBest}잔`];
       if (this.bestCombo >= 2) lines.push(`최대 콤보 ${this.bestCombo}`);
       detail.textContent = lines.join("\n");
-      this.layoutResultButtons(failed);
+      this.layoutResultButtons(reason);
       return;
     } else if (this.mode === "daily") {
       kicker.textContent = "오늘의 도전";
       const stars = this.results.reduce((s, r) => s + r.stars, 0);
-      gradeKey = failed ? "overflow" : this.results.at(-1)?.grade ?? "OK";
+      gradeKey = overflow ? "overflow" : this.results.at(-1)?.grade ?? "OK";
       lines.unshift(`${this.cleared}잔 · 별 ${stars}`);
       if (this.newRecord) lines.push("오늘 기록을 고쳤어요");
     }
     gradeEl.dataset.grade = gradeKey;
     gradeEl.textContent = GRADE_KO[gradeKey] ?? "결과";
     detail.textContent = lines.join("\n");
-    this.layoutResultButtons(failed);
+    this.layoutResultButtons(reason);
   }
 
-  layoutResultButtons(failed) {
+  layoutResultButtons(reason) {
+    const overflow = reason === "overflow";
+    const passed = reason === "pass";
     const retry = this.$("#btn-retry");
     const next = this.$("#btn-next");
     const ad = this.$("#btn-ad");
     retry.hidden = false;
     retry.textContent = this.mode === "stage" ? "다시 하기" : "한 번 더";
-    ad.hidden = !failed;
-    const more = this.mode === "stage" && !failed && this.stage.id < STAGES.length;
-    next.hidden = this.mode !== "stage" || failed;
+    ad.hidden = !overflow;
+    const more = this.mode === "stage" && passed && this.stage.id < STAGES.length;
+    next.hidden = this.mode !== "stage" || !passed;
     next.textContent = more ? "다음 스테이지" : "스테이지 목록";
   }
 

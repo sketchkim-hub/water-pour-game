@@ -15,6 +15,6 @@ test("stage 1 can be poured and stopped", async ({ page }) => {
   await page.mouse.click(point.x, point.y);
   const grade = page.getByTestId("grade");
   await expect(grade).toBeVisible({ timeout: 8000 });
-  await expect(grade).toHaveText(/완벽|훌륭|괜찮|넘쳤/);
-  await expect(grade).toHaveAttribute("data-grade", /PERFECT|GREAT|OK|overflow/);
+  await expect(grade).toHaveText(/완벽|훌륭|괜찮|넘쳤|더 부어야|너무 많/);
+  await expect(grade).toHaveAttribute("data-grade", /PERFECT|GREAT|OK|overflow|short|over/);
 });
