@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6efe4" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="description" content="넘치기 직전에 멈춰라. 물을 따르고, 공중의 물줄기까지 계산해 목표선에서 멈추는 게임." />
+    <title>넘치기 직전에 멈춰라</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/favicon.svg" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="stylesheet" href="./css/game.css" />
+  </head>
+  <body>
+    <div id="frame">
+      <canvas id="view" width="390" height="844" aria-label="물 따르기 게임 화면"></canvas>
+      <div id="overlay">
+        <header id="hud" hidden>
+          <div id="hearts" class="hearts" aria-label="하트"></div>
+          <div class="hud-title">
+            <strong id="hud-name">첫 잔</strong>
+          </div>
+          <div class="hud-actions">
+            <button type="button" id="btn-mute" aria-label="소리">소리</button>
+            <button type="button" id="btn-pause" aria-label="일시정지">멈춤</button>
+          </div>
+          <p id="hud-blurb"></p>
+          <p id="hud-meta"></p>
+        </header>
+
+        <section id="title">
+          <div class="title-card">
+            <p class="eyebrow">물 따르기</p>
+            <h1>넘치기 직전에<br />멈춰라</h1>
+            <p class="lede">탭으로 따르고, 다시 탭해 멈추세요. 공중의 물은 조금 더 떨어집니다.</p>
+            <button type="button" id="btn-start" class="primary">시작하기</button>
+            <div class="split">
+              <button type="button" id="btn-stages">스테이지</button>
+              <button type="button" id="btn-endless">무한 모드</button>
+            </div>
+            <button type="button" id="btn-daily" class="ghost">오늘의 도전</button>
+            <p id="title-meta" class="meta"></p>
+          </div>
+        </section>
+
+        <section id="stages" class="sheet" hidden>
+          <div class="sheet-head">
+            <button type="button" id="btn-back" class="texty">뒤로</button>
+            <h2>스테이지</h2>
+          </div>
+          <div id="stage-grid" class="stage-grid"></div>
+        </section>
+
+        <section id="result" data-testid="result" hidden>
+          <div class="result-card">
+            <p id="result-kicker" class="eyebrow"></p>
+            <h2 id="result-grade" data-testid="grade">완벽!</h2>
+            <p id="result-detail"></p>
+            <div class="split">
+              <button type="button" id="btn-retry" class="primary">다시 하기</button>
+              <button type="button" id="btn-next" class="primary">다음 스테이지</button>
+            </div>
+            <button type="button" id="btn-ad" class="ghost">광고 보고 이어하기</button>
+            <button type="button" id="btn-home" class="texty">처음으로</button>
+          </div>
+        </section>
+
+        <section id="pause-sheet" hidden>
+          <div class="pause-card">
+            <h2>일시정지</h2>
+            <button type="button" id="btn-resume" class="primary">계속하기</button>
+            <button type="button" id="btn-quit" class="ghost">나가기</button>
+          </div>
+        </section>
+
+        <p id="toast" hidden role="status"></p>
+      </div>
+    </div>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
